@@ -1,0 +1,47 @@
+{
+  "version": "1.4.0",
+  "validationTier": "native-validated",
+  "sourceDigest": "251a92dfbf1d6205550dff89fed3b7b7a209a0a5216c2923e9601562e0767814",
+  "ableton": "not_tested",
+  "checks": {
+    "scope-data": "passed",
+    "size-regression": "passed",
+    "cleanup-tests": "passed",
+    "dsp": "passed",
+    "audio-regressions": "passed",
+    "processor-gui": "passed",
+    "compile-au-tests": "passed",
+    "native-au": "passed",
+    "versioned-metadata": "passed",
+    "installed-identity-name-no-duplicates": "passed",
+    "auval": "passed",
+    "compile-installed-tests": "passed",
+    "installed-audio": "passed"
+  },
+  "unidentified": [],
+  "binarySHA256": {
+    "RUMBLE.component": "6516b1adf0b440f303941d22d63b672573eb4ecccb9b4489c71f89e183c9d80d",
+    "RUMBLE.vst3": "d03efa3e175032a3ef66afbd75472076378bcedf732ffcfdee01891f8f6609e0",
+    "RUMBLE.app": "233a8e88711febca7f328d72acbf6efc9e0e7e9ea67a445c715936a11665e668"
+  },
+  "cleanup": {
+    "removedCount": 2,
+    "failedCount": 0,
+    "oldVersion": "1.3.1",
+    "archivedBeforeRemoval": true,
+    "paths": [
+      "~/Library/Audio/Plug-Ins/Components/RUMBLE.component",
+      "~/Library/Audio/Plug-Ins/VST3/RUMBLE.vst3"
+    ]
+  },
+  "screenshot": {
+    "kind": "actual macOS native editor window",
+    "source": "production DSP with synthetic kick in native test host",
+    "ableton": false
+  },
+  "git": {
+    "branch": "feature/live-waveform-gui",
+    "remoteConfigured": false,
+    "pushed": false
+  }
+}

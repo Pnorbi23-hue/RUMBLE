@@ -1,0 +1,18 @@
+RUMBLE – gyors telepites (Apple Silicon Mac)
+
+1. Csomagold ki a ZIP-et teljes egeszeben.
+2. Mentsd a munkad, es zard be az Abletont es minden plugin hostot.
+3. Kattints duplan a Gyors telepites.command fajlra.
+4. A telepito megmutatja az azonositott regi AU/VST3 peldanyokat.
+   A torleshez ird be: REMOVE
+5. Inditsd ujra az Abletont. Ha kell, keresd ujra a plugineket.
+
+A telepito a felhasznaloi AU es VST3 mappakba telepit, nem igenyel forditast.
+A regi pluginokrol ZIP mentest keszit a reports mappaba.
+A forraskodot, preseteket, DAW projekteket es cache-eket nem torli.
+Eltavolitas: Uninstall RUMBLE.command
+
+A csomag helyi, ad hoc alairasu build; nincs Apple notarizacio.
+Ha a macOS blokkolja, a Rendszerbeallitasok / Adatvedelem es biztonsag
+oldalon csak az altalad megbizhatonak itelt csomag megnyitasat engedelyezd.
+A macOS vedelmet ne kapcsold ki globalisan.

@@ -1,0 +1,184 @@
+Build a native techno rumble generator audio effect plugin for use inside a DAW. The deliverable must be a real audio-processing plugin with a functional interface, not a web demo.
+
+PROJECT AND PURPOSE
+
+Working name: RUMBLE.
+
+The plugin generates a reverberated, distorted, filtered techno rumble from an incoming kick signal. It does not generate its own kick and is not a synthesizer. Basic operation must not require MIDI or external sidechain routing.
+
+Primary target: Apple Silicon Mac, Ableton Live, AU and VST3 formats.
+
+Suggested stack: C++, JUCE, and CMake. If the existing project uses a different stack, inspect it first and explain any proposed change.
+
+Start by inspecting the working directory and any existing project instructions. Preserve existing work. Then create a brief implementation plan and proceed with implementation; do not stop after planning.
+
+CORE BEHAVIOR AND PROPOSED SIGNAL FLOW
+
+Split the input into two paths:
+
+1. Dry path: the original kick.
+2. Wet path: reverb → drive → tone → filter → low-frequency mono processing → frequency-selective ducking.
+
+Combine the dry and wet paths using the Dry/Wet control.
+
+This processing order is an implementation starting point. Briefly explain any changes made for sound quality or stability.
+
+Derive the ducking control signal from the unprocessed input kick, not from the generated rumble. Each kick should attenuate the rumble, which then returns according to the Recovery setting.
+
+The detector must handle different input levels and longer kick tails. It must not retrigger on every low-frequency waveform cycle.
+
+The reverb should generate a genuine stereo rumble, with Size and Decay providing meaningfully different controls.
+
+Mono, Drive, Tone, Filter, and Ducking must affect only the wet path. Do not intentionally alter the tone or dynamics of the dry kick.
+
+REQUIRED CONTROLS
+
+Provide exactly 10 main rotary knobs, all accessible on one screen. Do not create an Advanced tab or hide these controls on another page.
+
+1. MONO
+- Implements “Mono Below.”
+- Adjustable crossover frequency: 20–250 Hz.
+- Also provide an explicit Full Mono endpoint or clearly labeled switch state.
+- Default: 130 Hz.
+- Collapse the rumble below the selected frequency to mono, with a smooth transition region.
+- Full Mono must make the entire wet signal mono.
+- Use logarithmic frequency mapping.
+
+2. DUCK FREQ
+- Implements “Duck Below.”
+- Range: 20 Hz–20 kHz, with logarithmic mapping.
+- Default: 250 Hz.
+- Apply ducking to the rumble below the selected frequency.
+- Frequencies above the crossover should remain dynamically unaffected, allowing for the crossover transition region.
+- The 20 kHz endpoint must explicitly engage full-band ducking.
+- This control selects the frequency range being attenuated. It does not set a filter on the kick detector.
+
+3. DUCK AMOUNT
+- Range: 0–100%.
+- 0%: no ducking.
+- 100%: maximum attenuation of the affected band.
+- Gain changes must be smooth and free from clicks.
+- Suggested initial default: 65%, subject to listening tests.
+
+4. RECOVERY
+- Controls how quickly the rumble returns after ducking.
+- Display the value in milliseconds.
+- Suggested initial default: 180 ms.
+- Choose and document a practical range for techno production.
+- Do not add a separate Attack knob in version one. Implement a short, click-free onset internally.
+
+5. DRY/WET
+- Range: 0–100%.
+- 0%: original dry kick only.
+- 100%: generated rumble only, supporting return-track and parallel use.
+- Choose and document an appropriate mixing law.
+- Suggested initial default: 35%.
+
+6. SIZE
+- Controls the reverb’s virtual space size and density.
+- Its audible role must be distinct from Decay.
+- Suggested initial default: 65%.
+
+7. DECAY
+- Controls the reverb decay time.
+- Display the value in seconds.
+- Support both short, tight rumble and long, rolling rumble.
+- Suggested initial default: 1.80 seconds.
+- Choose and document the actual range.
+
+8. DRIVE
+- Applies distortion/saturation to the wet signal.
+- Range: 0–100%.
+- Cover clean processing through heavily distorted techno character.
+- Address aliasing and excessive level increases. Use oversampling and reasonable gain compensation where appropriate.
+- Suggested initial default: 35%.
+
+9. TONE
+- Adjusts the broad tonal balance from darker/deeper to brighter/more aggressive.
+- Give it a function distinct from Filter, such as a tilt EQ.
+- Clearly indicate its neutral center position.
+
+10. FILTER
+- Affects only the rumble.
+- Initial concept: center position is OFF; turning left progressively applies high-cut/low-pass filtering; turning right progressively applies low-cut/high-pass filtering.
+- Display the active filter type and actual cutoff frequency, for example “LP 800 Hz,” “OFF,” or “HP 60 Hz.”
+- Transitions around OFF and automated changes must remain smooth.
+
+The Mono and Duck Freq ranges and their respective 130 Hz and 250 Hz defaults are fixed requirements. Other suggested defaults and unspecified ranges are implementation starting points.
+
+GUI AND VISUAL DIRECTION
+
+Use the attached light-blue RUMBLE GUI image as a visual reference, not as a finished implementation.
+
+Style:
+- Dark charcoal/slate-gray panels.
+- Restrained light-blue illuminated knob rings and displays.
+- Readable off-white labels.
+- Subtly dimensional, high-quality rotary knobs.
+- Fine panel boundaries and consistent spacing.
+- Avoid excessive neon glow and visual clutter.
+
+Control grouping:
+- SPACE: Size, Decay.
+- CHARACTER: Drive, Tone, Filter.
+- CONTROL: Mono, Duck Freq, Duck Amount, Recovery.
+- MIX: Dry/Wet.
+
+The layout may be more compact than the reference. Avoid excessive empty space around Dry/Wet. Arrange controls using a consistent, orderly grid.
+
+Header:
+- RUMBLE product name.
+- Preset selector.
+- Bypass.
+
+Footer:
+- Input and output level meters.
+
+Useful visual displays may include:
+- Rumble waveform or decay visualization.
+- Spectrum/filter response.
+- Ducking and recovery visualization.
+
+Displays must represent actual processing or current parameter settings rather than static decorative graphics.
+
+Build the interface from functional controls. Do not use the entire generated mockup as a flat background image.
+
+TECHNICAL REQUIREMENTS
+
+- No memory allocation, file I/O, or blocking locks on the real-time audio thread.
+- Smooth parameters to prevent clicks and zipper noise.
+- Changes to Size and filter parameters must not cause abrupt discontinuities.
+- Keep the reverb stable at extreme settings.
+- Handle silence, denormals, and reverb tails correctly.
+- Support mono and stereo input with documented channel layouts.
+- With Duck Amount at 0%, band splitting and recombination must not introduce unintended magnitude-response coloration. Separately assess phase behavior when summing the wet signal with the dry kick.
+- Compensate for technical processing latency in the dry path when necessary, and report plugin latency to the host.
+- Do not confuse latency compensation with phase-aligning a reverb.
+- Do not promise perfect phase alignment for every kick and parameter setting.
+- Expose processing parameters for host automation.
+- Preserve the complete parameter state when saving and reopening a DAW project.
+- Presets must actually save and restore parameter values.
+- Deliberately define bypass behavior and how it handles reverb tails.
+- Do not incorporate unlicensed third-party graphics or DSP assets.
+
+DEVELOPMENT AND VALIDATION
+
+First implement a functional DSP core and a simple, usable GUI. Then refine the visual design. Every visible control must perform its stated function.
+
+At minimum, verify:
+- At 0% Dry/Wet, the original dry signal passes transparently, accounting for documented latency.
+- At 100% Dry/Wet, no direct dry-path signal leaks into the output.
+- At 0% Duck Amount, no ducking gain modulation occurs.
+- At 20 kHz Duck Freq, ducking affects the entire wet signal.
+- In Full Mono mode, the wet left and right channels are identical.
+- Usable results with kicks of different lengths and pitches.
+- No clicks or instability during rapid parameter changes and automation.
+- Stable operation across multiple sample rates and block sizes.
+- Correct parameter restoration after saving and reloading plugin state.
+- No runaway feedback, NaNs, or infinite output at extreme Decay, Drive, and Size settings.
+
+Provide precise Mac build and installation instructions.
+
+If the current environment cannot build macOS AU/VST3 binaries or run Ableton tests, state this clearly. Distinguish verified behavior from anything that still requires testing on the target Mac.
+
+The goal is a first plugin version that can actually be auditioned and developed further. Deliver the source code, build configuration, and documentation.

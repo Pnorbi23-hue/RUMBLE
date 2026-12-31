@@ -1,0 +1,79 @@
+# Generated builds and SDK wrappers
+/Binaries/
+/Builds/
+/JuceLibraryCode/
+/build*/
+/CMakeFiles/
+/CMakeCache.txt
+/cmake-build*/
+*.a
+*.o
+*.d
+*.dSYM/
+*.component/
+*.vst3/
+*.app/
+*.vst/
+*.aaxplugin/
+*.appex/
+*.dylib
+*.pkg
+*.dmg
+*.xcarchive/
+DerivedData/
+# Supplied artwork/reference assets and release products
+/GUI 1/
+*.zip
+*.png
+/SHA256SUMS.txt
+/INSTALL-REPORT.json
+/UNINSTALL-REPORT.json
+# Generated test executables, local runs and installation inventories
+/Tests/dsp-tests
+/Tests/v13-tests
+/Tests/v15-tests
+/Tests/host-tests
+/Tests/au-bundle-tests
+/Tests/installed-audio-tests
+/Tests/*-results.txt
+/Tests/*-inventory-*.json
+/Tests/install-inventory-*.json
+/Tests/install-execution.txt
+/Tests/*-build.log
+/Tests/History/V12Tests.cpp
+/Tests/make-legacy-fixture.py
+# Local machine/editor files and secrets
+.DS_Store
+._*
+__pycache__/
+*.py[cod]
+*.log
+xcuserdata/
+*.xcuserstate
+.claude/
+.idea/
+.vscode/
+.env
+.env.*
+*.pem
+*.p12
+*.key
+*.mobileprovision
+secrets/
+
+# Authoritative VERSION generates these local build files
+/RUMBLE.jucer
+/Source/BuildVersion.h
+/reports/
+/Tests/installation-test-results.txt
+/Tests/workflow-tests.txt
+/Tests/.pytest_cache/
+/release-dist/
+
+/Tests/*-tests
+
+# GUI kit film strips used by the build (see Resources/CREDITS.md)
+!/Resources/
+!/Resources/*.png
+# README screenshot
+!/docs/screenshot.png

@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.22)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" RUMBLE_VERSION LIMIT_COUNT 1)
+project(RUMBLE VERSION ${RUMBLE_VERSION} LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "Minimum macOS")
+set(JUCE_PATH "$ENV{HOME}/Downloads/JUCE" CACHE PATH "Local JUCE 9.0.3 checkout")
+add_subdirectory("${JUCE_PATH}" JUCE EXCLUDE_FROM_ALL)
+juce_add_plugin(RUMBLE COMPANY_NAME "NoLimit Plugins" BUNDLE_ID com.nolimitplugins.rumble
+    PLUGIN_MANUFACTURER_CODE NOLI PLUGIN_CODE RmB1 FORMATS AU VST3 Standalone
+    PRODUCT_NAME RUMBLE PLUGIN_NAME "RUMBLE v${PROJECT_VERSION}" IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE
+    COPY_PLUGIN_AFTER_BUILD FALSE)
+# Generates Source/BuildVersion.h from VERSION.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(COMMAND "${Python3_EXECUTABLE}" tools/prepare_build.py WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" COMMAND_ERROR_IS_FATAL ANY)
+juce_generate_juce_header(RUMBLE)
+juce_add_binary_data(RumbleAssets SOURCES Resources/knob_mid.png Resources/knob_small.png Resources/slider_hor.png Resources/switch_button.png Resources/button_small.png)
+target_sources(RUMBLE PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+target_compile_definitions(RUMBLE PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(RUMBLE PRIVATE RumbleAssets juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
+enable_testing()
+find_package(Threads REQUIRED)
+foreach(test DSP V15 Scope Size)
+    add_executable(rumble_${test}_tests Tests/${test}Tests.cpp)
+    target_link_libraries(rumble_${test}_tests PRIVATE Threads::Threads)
+    add_test(NAME ${test} COMMAND rumble_${test}_tests)
+endforeach()

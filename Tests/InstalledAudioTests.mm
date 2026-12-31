@@ -1,0 +1,38 @@
+#include "../Source/BuildVersion.h"
+#import <Cocoa/Cocoa.h>
+#include <AudioToolbox/AudioToolbox.h>
+#include <complex>
+#include <vector>
+#include <map>
+#include <string>
+#include <iostream>
+#include <cmath>
+#include <cstdlib>
+constexpr double testPi=3.14159265358979323846;
+void check(bool ok,const char* message){if(!ok){std::cerr<<"FAIL "<<message<<'\n';std::exit(1);}}
+float source(int sample,int channel){if(sample<0)return 0;double t=double(sample)/48000;float m=.04f*float(std::sin(2*testPi*50*t))+(sample%24000<100?.1f:0.f);float s=.12f*float(std::sin(2*testPi*30*t))+.05f*float(std::sin(2*testPi*3000*t));return channel==0?m+s:m-s;}
+struct Unit {
+ AudioUnit audio=nullptr;int position=0;std::map<std::string,AudioUnitParameterID> parameters;
+ static OSStatus input(void* context,AudioUnitRenderActionFlags*,const AudioTimeStamp*,UInt32,UInt32 count,AudioBufferList* buffers){auto& u=*static_cast<Unit*>(context);for(UInt32 c=0;c<buffers->mNumberBuffers;++c)for(UInt32 n=0;n<count;++n)static_cast<float*>(buffers->mBuffers[c].mData)[n]=source(u.position+n,int(c));u.position+=count;return noErr;}
+ Unit(AudioComponent component){check(AudioComponentInstanceNew(component,&audio)==noErr,"instantiate installed AU");
+  UInt32 size=0;Boolean writable=false;check(AudioUnitGetPropertyInfo(audio,kAudioUnitProperty_ParameterList,kAudioUnitScope_Global,0,&size,&writable)==noErr,"native parameter list");std::vector<AudioUnitParameterID> ids(size/sizeof(AudioUnitParameterID));check(AudioUnitGetProperty(audio,kAudioUnitProperty_ParameterList,kAudioUnitScope_Global,0,ids.data(),&size)==noErr,"read parameter IDs");
+  for(auto id:ids){AudioUnitParameterInfo info{};size=sizeof(info);check(AudioUnitGetProperty(audio,kAudioUnitProperty_ParameterInfo,kAudioUnitScope_Global,id,&info,&size)==noErr,"native parameter info");char name[256]{};if(info.cfNameString)CFStringGetCString(info.cfNameString,name,sizeof(name),kCFStringEncodingUTF8);else std::snprintf(name,sizeof(name),"%s",info.name);parameters[name]=id;}
+  AudioStreamBasicDescription fmt{};fmt.mSampleRate=48000;fmt.mFormatID=kAudioFormatLinearPCM;fmt.mFormatFlags=kAudioFormatFlagsNativeFloatPacked|kAudioFormatFlagIsNonInterleaved;fmt.mBytesPerFrame=fmt.mBytesPerPacket=4;fmt.mFramesPerPacket=1;fmt.mChannelsPerFrame=2;fmt.mBitsPerChannel=32;
+  check(AudioUnitSetProperty(audio,kAudioUnitProperty_StreamFormat,kAudioUnitScope_Input,0,&fmt,sizeof(fmt))==noErr,"input format");check(AudioUnitSetProperty(audio,kAudioUnitProperty_StreamFormat,kAudioUnitScope_Output,0,&fmt,sizeof(fmt))==noErr,"output format");UInt32 max=512;AudioUnitSetProperty(audio,kAudioUnitProperty_MaximumFramesPerSlice,kAudioUnitScope_Global,0,&max,sizeof(max));AURenderCallbackStruct callback{input,this};check(AudioUnitSetProperty(audio,kAudioUnitProperty_SetRenderCallback,kAudioUnitScope_Input,0,&callback,sizeof(callback))==noErr,"connect original stereo source");
+ }
+ void set(const char* name,const char* text){auto it=parameters.find(name);if(it==parameters.end()){for(auto& p:parameters)std::cerr<<p.first<<'\n';check(false,"named AU parameter exists");}CFStringRef s=CFStringCreateWithCString(nullptr,text,kCFStringEncodingUTF8);AudioUnitParameterValueFromString value{it->second,s,0};UInt32 size=sizeof(value);OSStatus status=AudioUnitGetProperty(audio,kAudioUnitProperty_ParameterValueFromString,kAudioUnitScope_Global,0,&value,&size);CFRelease(s);check(status==noErr,"native parameter text conversion");check(AudioUnitSetParameter(audio,it->second,kAudioUnitScope_Global,0,value.outValue,0)==noErr,"set native parameter");}
+ void fullMono(){auto id=parameters.at("Full Mono");AudioUnitParameterInfo info{};UInt32 size=sizeof(info);AudioUnitGetProperty(audio,kAudioUnitProperty_ParameterInfo,kAudioUnitScope_Global,id,&info,&size);check(AudioUnitSetParameter(audio,id,kAudioUnitScope_Global,0,info.maxValue,0)==noErr,"native full mono switch");}
+ void start(){check(AudioUnitInitialize(audio)==noErr,"initialize installed AU");}
+ void render(float* left,float* right){struct Stereo {UInt32 count;AudioBuffer b[2];} buffers{2,{{1,512*4,left},{1,512*4,right}}};AudioTimeStamp time{};time.mFlags=kAudioTimeStampSampleTimeValid;time.mSampleTime=position;AudioUnitRenderActionFlags flags=0;check(AudioUnitRender(audio,&flags,&time,0,512,(AudioBufferList*)&buffers)==noErr,"render installed AU");}
+ ~Unit(){AudioUnitUninitialize(audio);AudioComponentInstanceDispose(audio);}
+};
+int main(){@autoreleasepool{
+ [NSApplication sharedApplication];AudioComponentDescription desc{'aufx','RmB1','NOLI',0,0};auto component=AudioComponentFindNext(nullptr,&desc);check(component,"find installed RUMBLE");UInt32 version=0;AudioComponentGetVersion(component,&version);check(version==RUMBLE_VERSION_HEX,"registered installed version matches VERSION");CFStringRef nativeName=nullptr;check(AudioComponentCopyName(component,&nativeName)==noErr,"read installed host-visible name");char nativeNameText[256]{};CFStringGetCString(nativeName,nativeNameText,sizeof(nativeNameText),kCFStringEncodingUTF8);CFRelease(nativeName);check(std::string(nativeNameText)==std::string("NoLimit Plugins: ")+RUMBLE_DISPLAY_NAME,"installed registered AU name includes authoritative version");std::cout<<"Installed host-visible name: "<<nativeNameText<<'\n';
+ Unit wide(component),narrow(component);for(auto* u:{&wide,&narrow}){u->set("Dry Gain","MUTE");u->set("Rumble Gain","0 dB");u->set("Drive","100%");u->set("Body","100%");u->set("Shaper Amount","80%");u->set("Shaper Low Cut","20 Hz");}wide.set("Mono Below","20 Hz");narrow.set("Mono Below","130 Hz");wide.start();narrow.start();
+ float al[512],ar[512],bl[512],br[512];std::complex<double> aLow{},bLow{},aHigh{},bHigh{};double midError=0;
+ for(int block=0;block<400;++block){int start=wide.position;wide.render(al,ar);narrow.render(bl,br);if(start<96000)continue;for(int j=0;j<512;++j){double t=double(start+j)/48000;auto low=std::polar(1.,-2*testPi*30*t),high=std::polar(1.,-2*testPi*3000*t);aLow+=double((al[j]-ar[j])*.5f)*low;bLow+=double((bl[j]-br[j])*.5f)*low;aHigh+=double((al[j]-ar[j])*.5f)*high;bHigh+=double((bl[j]-br[j])*.5f)*high;midError=std::max(midError,double(std::abs((al[j]+ar[j]-bl[j]-br[j])*.5f)));}}
+ double lowDb=20*std::log10(std::abs(bLow)/std::abs(aLow)),highDb=20*std::log10(std::abs(bHigh)/std::abs(aHigh));check(lowDb<-45,"installed wet output removes 30-Hz Side (24 dB/oct, 130 vs 20 Hz) with Body/Drive and shaper active");check(std::abs(highDb)<.2,"installed wet output retains 3-kHz Side");check(midError<1e-6,"installed AU Mono preserves Mid");std::cout<<"Installed AU wet-only, Body/Drive 100%, Shaper 80%: Mono 130 vs 20 Hz, 30-Hz Side "<<lowDb<<" dB; 3-kHz Side "<<highDb<<" dB; Mid max error "<<midError<<'\n';
+ narrow.fullMono();for(int b=0;b<10;++b){narrow.render(bl,br);if(b>=4)for(int j=0;j<512;++j)check(bl[j]==br[j],"installed Full Mono produces identical final wet channels");}std::cout<<"PASS installed Full Mono through native AU switch\n";
+ Unit dry(component);dry.set("Dry Gain","0 dB");dry.set("Rumble Gain","MUTE");dry.start();for(int b=0;b<10;++b){int start=dry.position;dry.render(al,ar);for(int j=0;j<512;++j)check(al[j]==source(start+j-16,0)&&ar[j]==source(start+j-16,1),"installed dry-only output is exact original delayed stereo input");}std::cout<<"PASS installed dry-only transparency and original stereo\n";
+ Unit muted(component);muted.set("Dry Gain","MUTE");muted.set("Rumble Gain","MUTE");muted.start();for(int b=0;b<100;++b){muted.render(al,ar);for(int j=0;j<512;++j)check(al[j]==0&&ar[j]==0,"installed dual mute is exact silence");}std::cout<<"PASS installed independent gain mute endpoints\nALL INSTALLED AUDIO TESTS PASSED\n";
+}}
